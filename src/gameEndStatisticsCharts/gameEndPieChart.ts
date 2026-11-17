@@ -1,5 +1,5 @@
 import * as Chartist from "chartist";
-import { BuzzerPressResult, BuzzerPressResultStartAnswer } from "../BuzzTimingChart";
+import { BuzzerPressResult, BuzzerPressResultStartAnswer, BuzzTiming_forAllTeams_forOneClue, SingleBuzzerPressTimingRecord } from "../BuzzTimingChart";
 import { createSvgElement, downloadSVG, querySelectorAndCheck } from "../commonFunctions";
 import { Operator } from "../operator/Operator";
 import { Team } from "../Team";
@@ -16,12 +16,29 @@ type PieChartSliceType = typeof pieChartSlicesStrings[number];
 
 type HowManyOfEachPieChartSliceType = { [key in PieChartSliceType]: number };
 
+const debugLines: string[] = [];
+
+export function openDebugWindow(): void {
+    const debugWindow = window.open("");
+    if (debugWindow) {
+        const titleElement = document.createElement("title");
+        titleElement.innerText = "Debugging for converting buzz results to pie chart slice";
+        debugWindow.document.head.append(titleElement);
+
+        const preElement = document.createElement("pre");
+        preElement.style.color = "white";
+        preElement.innerText = debugLines.join("\n");
+        debugWindow.document.body.append(preElement);
+    }
+}
 
 /**
  * Converts an ARRAY of buzz results to a SINGLE pie chart slice.
  */
 function convertBuzzResultsToPieChartSlice(buzzResults: BuzzerPressResult[]): PieChartSliceType {
+    debugLines.push("    Top of convertBuzzResultsToPieChartSlice().");
     if (buzzResults.length === 0) {
+        debugLines.push(`    The array length is zero.`);
         return "notPressedBuzzer";
     }
 
@@ -40,6 +57,7 @@ function convertBuzzResultsToPieChartSlice(buzzResults: BuzzerPressResult[]): Pi
     if (buzzResultsWhichStartedAnswer.length === 0) {
         // Never started answer.
         if (buzzResults.every(result => (result.TYPE === "ignored" || result.TYPE === "too-early-start-lockout"))) {
+            debugLines.push(`    None of the records have TYPE==="start-answer".`);
             return "pressedBuzzerButDidNotStartAnswer";
         } else {
             throw new Error(`Unhandled case for this array of buzz results: [${buzzResults.map(result => result.TYPE).join(", ")}]`);
@@ -54,16 +72,19 @@ function convertBuzzResultsToPieChartSlice(buzzResults: BuzzerPressResult[]): Pi
 
         // ONLY answered right
         if (answeredRight && !answeredWrongOrTimedOut) {
+            debugLines.push(`    ONLY answered right.`);
             return "pressedBuzzerThenAnsweredRight";
         }
 
         // ONLY answered wrong or timed out
         if (answeredWrongOrTimedOut && !answeredRight) {
+            debugLines.push(`    ONLY answered wrong or timed out.`);
             return "pressedBuzzerThenAnsweredWrongOrTimedOut";
         }
 
         // Answered wrong or timed out at least once, THEN answered right
         if (answeredRight && answeredWrongOrTimedOut) {
+            debugLines.push(`    Answered wrong or timed out at least once, THEN answered right.`);
             return "pressedBuzzerThenAnsweredWrongOrTimedOutThenBuzzedAgainAndAnsweredRight";
         }
 
@@ -131,49 +152,6 @@ export function createGameEndPieChartsOfBuzzResults(operator: Operator, divForPi
     containerSvg.setAttribute("height", `${chartGridHeight + legendHeight}`);
     divForPieCharts.append(containerSvg);
 
-    /*
-    const defs = createSvgElement("defs");
-
-    const linearGradient = createSvgElement("linearGradient");
-    linearGradient.id = "stripes";
-    linearGradient.setAttribute("spreadMethod", "repeat");
-    linearGradient.setAttribute("gradientUnits", "userSpaceOnUse");
-    linearGradient.setAttribute("x1", "0");
-    linearGradient.setAttribute("y1", "0");
-    const stripeSize = 10;
-    linearGradient.setAttribute("x2", String(stripeSize));
-    linearGradient.setAttribute("y2", String(stripeSize));
-
-
-    {
-        const stop = createSvgElement("stop");
-        stop.setAttribute("offset", "0");
-        stop.setAttribute("stop-color", "green");
-        linearGradient.append(stop);
-    }
-    {
-        const stop = createSvgElement("stop");
-        stop.setAttribute("offset", "0.5");
-        stop.setAttribute("stop-color", "green");
-        linearGradient.append(stop);
-    }
-    {
-        const stop = createSvgElement("stop");
-        stop.setAttribute("offset", "0.5");
-        stop.setAttribute("stop-color", "red");
-        linearGradient.append(stop);
-    }
-    {
-        const stop = createSvgElement("stop");
-        stop.setAttribute("offset", "1");
-        stop.setAttribute("stop-color", "red");
-        linearGradient.append(stop);
-    }
-
-    defs.append(linearGradient);
-    containerSvg.append(defs);
-    */
-
     ///////////////////////////////////////////////////////////////////////////
     //////////////////////////// Create legend ///////////////////////////
     ///////////////////////////////////////////////////////////////////////////
@@ -194,13 +172,13 @@ export function createGameEndPieChartsOfBuzzResults(operator: Operator, divForPi
         To make the line colors in the legend match the line colors in the 
         chart, we will add the same SVG elements with the same classes in
         the legend, then the CSS rules for the chart will apply to the legend.
-
+ 
         The SVG elements to create are:
-
+ 
             <g class="ct-series">
                 <path class="ct-slice-donut">
             </g>
-
+ 
         */
         const groupChartistSeriesForLegend = createSvgElement("g");
         groupChartistSeriesForLegend.classList.add("ct-series");
@@ -245,14 +223,41 @@ export function createGameEndPieChartsOfBuzzResults(operator: Operator, divForPi
         });
     }
 
-    operator.buzzTiming_forAllTeams_forAllClues_forGameEndPieCharts.forEach(buzzHistoryForOneClue => {
-        for (let teamIdx = 0; teamIdx < operator.teamCount; teamIdx++) {
-            const recordsForTeam = buzzHistoryForOneClue[teamIdx];
-            const mapToResultsOnly = recordsForTeam.map(record => record.RESULT);
-            const pieChartSlice = convertBuzzResultsToPieChartSlice(mapToResultsOnly);
-            destinationAllTeams[teamIdx][pieChartSlice]++;
-        }
-    });
+    operator.buzzTiming_forAllTeams_forAllClues_forGameEndPieCharts.forEach(
+        (
+            buzzHistoryForOneClue: BuzzTiming_forAllTeams_forOneClue,
+            clueIdx, array
+        ) => {
+            debugLines.push("");
+            debugLines.push("");
+            debugLines.push("=================================================================================================");
+            debugLines.push(`CLUE ${clueIdx + 1} /  ${array.length}`);
+            debugLines.push("=================================================================================================");
+            for (let teamIdx = 0; teamIdx < operator.teamCount; teamIdx++) {
+
+                debugLines.push("");
+                debugLines.push("------------------------------");
+                debugLines.push(`Clue ${clueIdx + 1} / ${array.length}: team ${teamIdx + 1} / ${operator.teamCount}`);
+                debugLines.push("------------------------------");
+
+                const recordsForTeam: SingleBuzzerPressTimingRecord[] = buzzHistoryForOneClue[teamIdx];
+                const mapToResultsOnly: BuzzerPressResult[] = recordsForTeam.map(record => record.RESULT);
+
+                debugLines.push(`The array of BuzzerPressResults has length ${mapToResultsOnly.length}:`);
+                const keysToInclude = ["TYPE", "answerResult"];
+                debugLines.push(JSON.stringify(mapToResultsOnly, keysToInclude));
+                debugLines.push("Calling convertBuzzResultsToPieChartSlice()...");
+
+                const pieChartSlice = convertBuzzResultsToPieChartSlice(mapToResultsOnly);
+                debugLines.push(`The convertBuzzResultsToPieChartSlice() function returned "${pieChartSlice}".`);
+
+                destinationAllTeams[teamIdx][pieChartSlice]++;
+
+                debugLines.push(`After updating the map for team number ${teamIdx + 1}, the map is:`);
+                debugLines.push(JSON.stringify(destinationAllTeams[teamIdx]));
+
+            }
+        });
 
     ///////////////////////////////////////////////////////////////////////////
     ///////////////////////////// Create pie charts ////////////////////////////
@@ -263,7 +268,7 @@ export function createGameEndPieChartsOfBuzzResults(operator: Operator, divForPi
         Chartist will create a new <svg> in the specified container. There's no way to tell Chartist to
         use an existing SVG. If we re-use a container, Chartist will delete the contents of the old chart
         and make a new one.
-
+ 
         So we need to create a new temporary container for each pie chart. No need to add the temporary
         container to the document. Then move each svg created by Chartist into a single container svg
         (so I can download it to a single file and add it to readme.me), then delete the temporary container.
@@ -383,6 +388,8 @@ export function createGameEndPieChartsOfBuzzResults(operator: Operator, divForPi
     if (isInOperatorWindow) {
         querySelectorAndCheck(document, "button#download-svg-game-end-pie-chart")
             .addEventListener("click", () => downloadSVG(containerSvg, "game end pie charts"));
+
+        openDebugWindow();
     }
 
 
