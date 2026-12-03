@@ -13,7 +13,7 @@ div.tab-content {
 
 /* selects <label> elements where the "for" attribute starts with "tab" */
 label[for^="tab"] {
-    --color-inactive: #555;
+    --color-inactive: #777;
 
     display: inline-block;
     margin: 0 0 -1px;
@@ -25,14 +25,14 @@ label[for^="tab"] {
     border-radius: 4px 4px 0px 0px;
 
     &:hover {
-        --color-inactive-hover: #777;
+        --color-inactive-hover: #999;
         color: var(--color-inactive-hover);
         border-color: var(--color-inactive-hover);
         cursor: pointer;
     }
 
     &:active {
-        background-color: #333;
+        background-color: #444;
     }
 }
 
